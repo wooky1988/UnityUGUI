@@ -73,7 +73,6 @@ namespace UnityEngine.EventSystems
         /*modify wac:
             把引擎的一根 Touch 转成 UGUI 的 PointerEventData，并标出本帧是按下还是抬起。
             后面的 ProcessTouchPress / ProcessMove / ProcessDrag 全吃这份数据。
-
         */
         protected PointerEventData GetTouchPointerEventData(Touch input, out bool pressed, out bool released)
         {

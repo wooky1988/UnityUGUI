@@ -480,6 +480,7 @@ namespace UnityEngine.EventSystems
             var systemInputModulesCount = m_SystemInputModules.Count;
             for (var i = 0; i < systemInputModulesCount; i++)
             {
+                //窗口没焦点时不要继续吃鼠标；如果失焦时还按着在拖，就当用户松手了，把拖拽正常结束掉，避免 UI 卡死。
                 if (m_SystemInputModules[i] != null)
                     m_SystemInputModules[i].UpdateModule();
             }

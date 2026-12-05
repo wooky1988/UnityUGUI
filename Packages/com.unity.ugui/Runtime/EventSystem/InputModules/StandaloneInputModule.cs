@@ -163,8 +163,13 @@ namespace UnityEngine.EventSystems
 
         public override void UpdateModule()
         {
-            if (!eventSystem.isFocused && ShouldIgnoreEventsOnNoFocus())
+            /*modify wac:
+                01,eventSystem.isFocused：应用/Game 视图当前有没有焦点。切到别的窗口、点编辑器其它面板时会变成 false。
+                02,ShouldIgnoreEventsOnNoFocus()：失焦时要不要丢掉输入。
+            */
+            if (!eventSystem.isFocused && ShouldIgnoreEventsOnNoFocus())//如果没有焦点且要丢掉输入
             {
+                //如果正在拖拽，强制抬起鼠标
                 if (m_InputPointerEvent != null && m_InputPointerEvent.pointerDrag != null && m_InputPointerEvent.dragging)
                 {
                     ReleaseMouse(m_InputPointerEvent, m_InputPointerEvent.pointerCurrentRaycast.gameObject);
