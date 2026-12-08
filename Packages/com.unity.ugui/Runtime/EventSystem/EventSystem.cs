@@ -64,7 +64,7 @@ namespace UnityEngine.EventSystems
         }
 
         [SerializeField]
-        private int m_DragThreshold = 10;
+        private int m_DragThreshold = 10;//10像素的拖拽阈值
 
         /// <summary>
         /// The soft area for dragging in pixels.

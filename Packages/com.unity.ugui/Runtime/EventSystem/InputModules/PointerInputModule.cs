@@ -370,9 +370,11 @@ namespace UnityEngine.EventSystems
 
         private static bool ShouldStartDrag(Vector2 pressPos, Vector2 currentPos, float threshold, bool useDragThreshold)
         {
-            if (!useDragThreshold)
+            if (!useDragThreshold)//不设阈值：一动就算拖
                 return true;
 
+            //用按下位置 pressPos 和当前 currentPos 的平方距离，和 threshold² 比。
+            //threshold 来自 EventSystem.pixelDragThreshold，默认 10 像素。用平方是为了省掉开方，结果和「直线距离 ≥ 10」一样。
             return (pressPos - currentPos).sqrMagnitude >= threshold * threshold;
         }
 

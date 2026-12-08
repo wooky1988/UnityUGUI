@@ -346,9 +346,12 @@ namespace UnityEngine.EventSystems
         /// </summary>
         public static bool CanHandleEvent<T>(GameObject go) where T : IEventSystemHandler
         {
+            //从对象池借一个 List<IEventSystemHandler>，避免每次 new List 产生 GC。
             var internalHandlers = ListPool<IEventSystemHandler>.Get();
+            //扫描 go 上的组件，把实现了 T、且可用（如 isActiveAndEnabled）的组件填进这个列表。
             GetEventList<T>(go, internalHandlers);
             var handlerCount = internalHandlers.Count;
+            //把列表还回对象池（清空内容供下次复用），避免泄漏和重复分配。
             ListPool<IEventSystemHandler>.Release(internalHandlers);
             return handlerCount != 0;
         }
@@ -356,6 +359,7 @@ namespace UnityEngine.EventSystems
         /// <summary>
         /// Bubble the specified event on the game object, figuring out which object will actually receive the event.
         /// </summary>
+        //从传入的 root 开始，沿着父节点一路向上查找，返回第一个能处理事件 T 的 GameObject
         public static GameObject GetEventHandler<T>(GameObject root) where T : IEventSystemHandler
         {
             if (root == null)
