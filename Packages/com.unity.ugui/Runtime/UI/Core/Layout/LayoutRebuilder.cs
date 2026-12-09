@@ -9,6 +9,8 @@ namespace UnityEngine.UI
     /// </summary>
     public class LayoutRebuilder : ICanvasElement
     {
+        //这次要重建的 layout root。
+        //还池后必须置空，否则残留引用拖住已销毁物体。
         private RectTransform m_ToRebuild;
         //There are a few of reasons we need to cache the Hash fromt he transform:
         //  - This is a ValueType (struct) and .Net calculates Hash from the Value Type fields.
@@ -16,27 +18,39 @@ namespace UnityEngine.UI
         //  - It's possible for the Transform to get nulled from the Native side.
         // We use this struct with the IndexedSet container, which uses a dictionary as part of it's implementation
         // So this struct gets used as a key to a dictionary, so we need to guarantee a constant Hash value.
+        
+        //从 controller.GetHashCode() 抄一份，作为这个对象在 IndexedSet 字典里的稳定 key。
+        //不能每次现算：transform 可能被 native 侧置空；.NET 对字段变化也会改 hash，字典会丢条目。
         private int m_CachedHashFromTransform;
 
         static ObjectPool<LayoutRebuilder> s_Rebuilders = new ObjectPool<LayoutRebuilder>(() => new LayoutRebuilder(), null, x => x.Clear());
 
+        //绑定这次要重建的 root
         private void Initialize(RectTransform controller)
         {
             m_ToRebuild = controller;
             m_CachedHashFromTransform = controller.GetHashCode();
         }
 
+        //还池时切断引用
         private void Clear()
         {
             m_ToRebuild = null;
             m_CachedHashFromTransform = 0;
         }
 
+        /*
+        类型第一次被碰到时跑一次。
+        LayoutGroup / ContentSizeFitter 等通过 DrivenRectTransformTracker 驱动子节点尺寸后，
+        引擎会发 reapplyDrivenProperties。这里接到 MarkLayoutForRebuild，驱动属性一回写就标记整棵树脏。
+        */
         static LayoutRebuilder()
         {
             RectTransform.reapplyDrivenProperties += ReapplyDrivenProperties;
         }
 
+        //driven 是被驱动的那个 RectTransform（通常是 LayoutGroup 的孩子）。
+        //不立刻重建，走标准脏标记，由下一帧 Registry 统一排
         static void ReapplyDrivenProperties(RectTransform driven)
         {
             MarkLayoutForRebuild(driven);
@@ -52,6 +66,7 @@ namespace UnityEngine.UI
             return m_ToRebuild == null;
         }
 
+        //布局遍历前丢掉未启用组件
         static void StripDisabledBehavioursFromList(List<Component> components)
         {
             components.RemoveAll(e => e is Behaviour && !((Behaviour)e).isActiveAndEnabled);
@@ -67,12 +82,26 @@ namespace UnityEngine.UI
         /// </remarks>
         public static void ForceRebuildLayoutImmediate(RectTransform layoutRoot)
         {
+            //池里借一个包装。空池则 new。
             var rebuilder = s_Rebuilders.Get();
+            //绑定传入节点。不往上爬父，调用方保证这就是要排的那棵树
             rebuilder.Initialize(layoutRoot);
+            //同步跑横/竖 Calculate + SetLayout。
             rebuilder.Rebuild(CanvasUpdate.Layout);
+            //立刻还池（内部会 Clear）。不进 Registry，所以不会等 LayoutComplete。
             s_Rebuilders.Release(rebuilder);
         }
 
+        /*
+         Registry 会对每个 ICanvasElement 依次喊 Prelayout / Layout / PostLayout。本类只认 Layout，其余阶段 switch 打空，直接返回。
+
+        四步不能乱、也不能合并成一次遍历：
+
+        横 Calculate：子→父，刷新 min/preferred/flexible Width。
+        横 SetLayout：父→子，写宽度和 X。此时高度还没定。
+        竖 Calculate：宽度已定，Text 可以按实际宽度换行再报 preferred Height。
+        竖 SetLayout：写高度和 Y。
+        */
         public void Rebuild(CanvasUpdate executing)
         {
             switch (executing)
@@ -90,6 +119,7 @@ namespace UnityEngine.UI
             }
         }
 
+        //自顶向下写尺寸
         private void PerformLayoutControl(RectTransform rect, UnityAction<Component> action)
         {
             if (rect == null)
@@ -135,7 +165,8 @@ namespace UnityEngine.UI
 
             ListPool<Component>.Release(components);
         }
-
+        
+        //自底向上报尺寸
         private void PerformLayoutCalculation(RectTransform rect, UnityAction<Component> action)
         {
             if (rect == null)
@@ -167,6 +198,7 @@ namespace UnityEngine.UI
         /// Mark the given RectTransform as needing it's layout to be recalculated during the next layout pass.
         /// </summary>
         /// <param name="rect">Rect to rebuild.</param>
+        /// 从任意脏节点爬到 layout root 并登记
         public static void MarkLayoutForRebuild(RectTransform rect)
         {
             if (rect == null || rect.gameObject == null)

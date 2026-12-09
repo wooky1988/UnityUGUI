@@ -1,5 +1,16 @@
 {
+    "dotnet.server.useOmnisharp": false,
+    "dotnet.server.startTimeout": 120000,
+    "omnisharp.defaultLaunchSolution": "HelloUnity.sln",
+    "omnisharp.useModernNet": true,
+    "omnisharp.dotnetPath": "/Users/chongwang/.dotnet",
+    "omnisharp.projectLoadTimeout": 600,
+    "omnisharp.enableMsBuildLoadProjectsOnDemand": true,
     "dotnetAcquisitionExtension.existingDotnetPath": [
+        {
+            "extensionId": "muhammad-sammy.csharp",
+            "path": "/Users/chongwang/.dotnet/dotnet"
+        },
         {
             "extensionId": "ms-dotnettools.csharp",
             "path": "/Users/chongwang/.dotnet/dotnet"
